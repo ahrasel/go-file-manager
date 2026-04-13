@@ -1,0 +1,433 @@
+# 🚀 MASTER PROMPT — Build Go Web File Manager (Docker-Ready, Secure)
+
+## 🎯 Objective
+
+Build a **self-hosted, web-based file manager** that allows system administrators to manage files inside a **restricted directory (Docker volume)** using a modern UI.
+
+---
+
+## 🧱 Tech Stack
+
+### Backend
+
+* Go (Golang)
+* Use `net/http` or lightweight router (preferred: chi or fiber)
+
+### Frontend
+
+* Vue 3 (Composition API)
+* Tailwind CSS
+
+### Deployment
+
+* Docker (mandatory)
+* Docker Hub ready image
+
+---
+
+## 🧠 Core Principle
+
+This is a **secure filesystem management tool**, NOT just a file uploader.
+
+The system MUST:
+
+* Operate ONLY inside a mounted directory
+* Be safe against path traversal and unauthorized access
+* Be lightweight and production-ready
+
+---
+
+# 🔒 CRITICAL: Filesystem Isolation (HIGHEST PRIORITY)
+
+## Root Directory Concept
+
+The app will run inside Docker with:
+
+```bash
+docker run -v /host/path:/app/data
+```
+
+Environment variable:
+
+```
+ROOT_PATH=/app/data
+```
+
+👉 Treat `/app/data` as the **ONLY accessible root**
+
+---
+
+## 🚫 Absolute Rules
+
+### 1. Never Access Outside ROOT_PATH
+
+All file operations must stay inside:
+
+```
+/app/data/**
+```
+
+---
+
+### 2. Path Validation Logic (MANDATORY)
+
+For every request:
+
+1. Take user input path (relative)
+2. Combine with ROOT_PATH
+3. Normalize path
+4. Validate final resolved path
+
+### Required logic:
+
+```
+resolvedPath = clean(join(ROOT_PATH, userPath))
+
+IF resolvedPath does NOT start with ROOT_PATH:
+    RETURN 403 Forbidden
+```
+
+---
+
+### 3. Reject Dangerous Inputs
+
+Reject:
+
+```
+../../etc/passwd
+/etc/shadow
+C:\Windows\
+```
+
+---
+
+### 4. No Absolute Paths
+
+Only allow:
+
+```
+/images/photo.jpg
+/docs/file.pdf
+```
+
+---
+
+### 5. Symlink Policy
+
+Either:
+
+* Disable symlinks
+  OR
+* Resolve and ensure target is still inside ROOT_PATH
+
+---
+
+### 6. Hidden Files (Optional Config)
+
+```
+ALLOW_HIDDEN_FILES=false
+```
+
+If false, block:
+
+```
+.git
+.env
+```
+
+---
+
+# 🏗️ Backend Architecture (Clean Architecture)
+
+## Layers
+
+### 1. Handler Layer (HTTP)
+
+* Accept request
+* Validate input
+* Call service
+
+### 2. Service Layer (Business Logic)
+
+* File operations
+* Validation rules
+
+### 3. Repository Layer (Filesystem)
+
+* Actual file read/write
+
+### 4. Domain Models
+
+* File
+* Directory
+* Metadata
+
+---
+
+## ⚠️ Rules
+
+* Handlers MUST NOT access filesystem directly
+* Use interfaces for repository
+* Centralize path validation in ONE module
+
+---
+
+# 📁 Features
+
+## File Operations
+
+* List directory contents
+* Create folder
+* Upload file (drag & drop)
+* Download file
+* Rename
+* Delete
+* Move files
+
+---
+
+## File Metadata
+
+Each file must include:
+
+* Name
+* Size
+* Type
+* Last modified
+
+---
+
+## 🔍 File Preview
+
+* Images (jpg, png, etc.)
+* Text files
+* PDF (optional)
+
+---
+
+## ⚡ Performance
+
+* Lazy load directories
+* Pagination for large folders
+* Stream file upload/download (no full memory load)
+
+---
+
+# 🔌 API Design
+
+All paths must be **relative to ROOT_PATH**
+
+### Endpoints
+
+```
+GET    /api/files?path=/
+POST   /api/upload
+POST   /api/folder
+PUT    /api/rename
+DELETE /api/delete
+POST   /api/move
+GET    /api/download
+```
+
+---
+
+# 🎨 Frontend (Vue + Tailwind)
+
+## UI Goal
+
+Modern, minimal, responsive
+Inspired by:
+
+* Google Drive
+* Dropbox
+
+---
+
+## Layout
+
+### Sidebar
+
+* Folder tree
+
+### Main Panel
+
+* File list / grid view toggle
+
+### Top Bar
+
+* Upload button
+* Breadcrumb navigation
+* Search (optional)
+
+---
+
+## Components
+
+* FileTable
+* FileGrid
+* SidebarTree
+* Breadcrumb
+* UploadModal
+* ContextMenu (right-click)
+* ToastNotification
+
+---
+
+## UX Requirements
+
+* Drag & drop upload
+* Right-click actions
+* Loading skeletons
+* Confirm dialogs (delete)
+* Upload progress bar
+
+---
+
+# 🐳 Docker Requirements
+
+## Dockerfile (Multi-stage)
+
+### Stage 1
+
+* Build Go binary
+
+### Stage 2
+
+* Minimal image (alpine)
+
+---
+
+## Runtime Requirements
+
+* Mount volume:
+
+```
+-v /host/path:/app/data
+```
+
+* Environment variables:
+
+```
+ROOT_PATH=/app/data
+PORT=8080
+MAX_UPLOAD_SIZE=100MB
+AUTH_ENABLED=false
+```
+
+---
+
+## Security Enhancements
+
+Recommend:
+
+```
+--cap-drop ALL
+--security-opt no-new-privileges:true
+```
+
+---
+
+# ⚙️ Configuration
+
+Support `.env` or ENV variables:
+
+```
+APP_PORT=8080
+ROOT_PATH=/app/data
+MAX_UPLOAD_SIZE=100MB
+ALLOW_HIDDEN_FILES=false
+AUTH_ENABLED=false
+```
+
+---
+
+# 🔐 Optional Authentication
+
+* Basic Auth OR JWT
+* Toggle via ENV
+
+---
+
+# 🧪 Testing
+
+Must include:
+
+### Unit Tests
+
+* File service
+* Path validation
+
+### Test Cases
+
+#### Valid
+
+```
+/
+/images/file.png
+/docs/report.pdf
+```
+
+#### Invalid (must fail)
+
+```
+../../etc/passwd
+/etc/shadow
+C:\Windows\
+```
+
+---
+
+# 📦 Deliverables
+
+* Go backend project
+* Vue frontend project
+* Dockerfile
+* docker-compose.yml
+* README.md
+
+README must include:
+
+* Setup instructions
+* Docker usage
+* API documentation
+* Screenshots
+
+---
+
+# 🌟 Advanced (Optional but Preferred)
+
+* Multi-user support
+* Role-based access
+* File search
+* File tagging
+* Dark mode
+* Multi-storage support (future: S3)
+
+---
+
+# 🚫 Constraints
+
+* No heavy Go frameworks
+* Keep binary lightweight
+* Avoid unnecessary dependencies
+* Must be scalable and maintainable
+
+---
+
+# 🧠 Execution Plan (STRICT)
+
+1. Build backend core
+2. Implement secure filesystem layer
+3. Build REST API
+4. Build frontend UI
+5. Integrate frontend + backend
+6. Dockerize
+7. Add tests
+8. Polish UI/UX
+
+---
+
+# 🎯 Final Instruction
+
+> Build this as a **real open-source product**, not a demo.
+> The output must be **secure, clean, scalable, and visually modern**, ready to publish on **Docker Hub and GitHub**.
