@@ -1,0 +1,20 @@
+services:
+  go-file-manager:
+    build: .
+    image: ahrasel/go-file-manager:latest
+    ports:
+      - "8080:8080"
+    environment:
+      APP_PORT: "8080"
+      ROOT_PATH: /app/data
+      MAX_UPLOAD_SIZE: "100MB"
+      ALLOW_HIDDEN_FILES: "false"
+      AUTH_ENABLED: "false"
+      STATIC_DIR: /app/web/dist
+    volumes:
+      - /home/ahrasel/www/boiler-management-system/lv-boiler-service/storage/app/public:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped

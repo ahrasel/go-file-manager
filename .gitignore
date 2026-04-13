@@ -1,0 +1,14 @@
+# Build outputs
+bin/
+*.out
+*.test
+
+# Frontend
+web/node_modules/
+web/dist/
+
+# Env
+.env
+
+# IDE
+.vscode/
