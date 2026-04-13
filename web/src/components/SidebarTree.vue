@@ -12,6 +12,7 @@
         </button>
       </li>
     </ul>
+    <p v-if="nodes.length <= 1" class="mt-3 text-xs text-stone-500">No folders yet. Create one from the toolbar.</p>
   </aside>
 </template>
 
@@ -20,13 +21,10 @@ defineProps({
   currentPath: {
     type: String,
     default: '/'
+  },
+  nodes: {
+    type: Array,
+    default: () => [{ label: 'Root', path: '/' }]
   }
 })
-
-const nodes = [
-  { label: 'Root', path: '/' },
-  { label: 'Images', path: '/images' },
-  { label: 'Documents', path: '/docs' },
-  { label: 'Uploads', path: '/uploads' }
-]
 </script>

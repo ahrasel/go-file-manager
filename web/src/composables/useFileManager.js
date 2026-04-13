@@ -4,6 +4,7 @@ import { fileApi } from '../services/api'
 export function useFileManager() {
     const currentPath = ref('/')
     const files = ref([])
+    const quickAccess = ref([{ label: 'Root', path: '/' }])
     const loading = ref(false)
     const page = ref(1)
     const pageSize = ref(100)
@@ -36,6 +37,9 @@ export function useFileManager() {
             const result = await fileApi.list(currentPath.value, page.value, pageSize.value)
             files.value = result.items
             totalItems.value = result.totalItems
+            if (currentPath.value === '/') {
+                syncQuickAccess(result.items)
+            }
             return true
         } catch (error) {
             if (error?.response?.status === 404) {
@@ -49,11 +53,29 @@ export function useFileManager() {
         }
     }
 
+    const refreshQuickAccess = async () => {
+        try {
+            const result = await fileApi.list('/', 1, 500)
+            syncQuickAccess(result.items || [])
+        } catch {
+            quickAccess.value = [{ label: 'Root', path: '/' }]
+        }
+    }
+
+    const syncQuickAccess = (items) => {
+        const dirs = (items || [])
+            .filter((entry) => entry.isDir)
+            .map((entry) => ({ label: entry.name, path: entry.path }))
+
+        quickAccess.value = [{ label: 'Root', path: '/' }, ...dirs]
+    }
+
     const createFolder = async (name) => {
         try {
             await fileApi.createFolder(currentPath.value, name)
             showToast('Folder created')
             await refresh()
+            await refreshQuickAccess()
         } catch (error) {
             showError(error)
         }
@@ -64,6 +86,7 @@ export function useFileManager() {
             await fileApi.rename(path, newName)
             showToast('Renamed successfully')
             await refresh()
+            await refreshQuickAccess()
         } catch (error) {
             showError(error)
         }
@@ -74,6 +97,7 @@ export function useFileManager() {
             await fileApi.remove(path)
             showToast('Deleted successfully')
             await refresh()
+            await refreshQuickAccess()
         } catch (error) {
             showError(error)
         }
@@ -84,6 +108,7 @@ export function useFileManager() {
             await fileApi.move(sourcePath, destinationPath)
             showToast('Moved successfully')
             await refresh()
+            await refreshQuickAccess()
         } catch (error) {
             showError(error)
         }
@@ -94,6 +119,7 @@ export function useFileManager() {
             await fileApi.upload(currentPath.value, fileList, onProgress)
             showToast('Upload completed')
             await refresh()
+            await refreshQuickAccess()
         } catch (error) {
             showError(error)
         }
@@ -111,6 +137,7 @@ export function useFileManager() {
     return {
         currentPath,
         files,
+        quickAccess,
         loading,
         page,
         pageSize,
@@ -124,6 +151,7 @@ export function useFileManager() {
         removeItem,
         moveItem,
         uploadFiles,
+        refreshQuickAccess,
         showToast
     }
 }

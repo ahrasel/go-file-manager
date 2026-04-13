@@ -9,7 +9,7 @@
 
         <div class="flex flex-wrap gap-2">
           <button class="rounded-xl bg-teal-700 px-4 py-2 text-sm text-white" @click="showUpload = true">Upload</button>
-          <button class="rounded-xl border border-stone-300 px-4 py-2 text-sm" @click="promptCreateFolder">New Folder</button>
+          <button class="rounded-xl border border-stone-300 px-4 py-2 text-sm" @click="openCreateFolderModal">New Folder</button>
           <button class="rounded-xl border border-stone-300 px-4 py-2 text-sm" @click="viewMode = viewMode === 'table' ? 'grid' : 'table'">
             {{ viewMode === 'table' ? 'Grid View' : 'Table View' }}
           </button>
@@ -21,7 +21,7 @@
     </header>
 
     <div class="grid gap-5 lg:grid-cols-[220px,1fr]">
-      <SidebarTree :current-path="currentPath" @navigate="openFolder" />
+      <SidebarTree :current-path="currentPath" :nodes="quickAccess" @navigate="openFolder" />
 
       <main class="fade-up glass rounded-2xl border border-stone-200 p-4">
         <div v-if="loading" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -63,6 +63,34 @@
     <UploadModal :open="showUpload" :progress="uploadProgress" @close="showUpload = false" @submit="handleUpload" />
     <ToastNotification :toast="toast" />
 
+    <div v-if="actionModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <h3 class="font-display text-xl">{{ actionModal.title }}</h3>
+        <p class="mt-2 text-sm text-stone-600">{{ actionModal.message }}</p>
+
+        <div v-if="actionModal.requiresInput" class="mt-4">
+          <label class="mb-2 block text-sm font-medium text-stone-700">{{ actionModal.inputLabel }}</label>
+          <input
+            v-model="actionModal.inputValue"
+            class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none ring-teal-300 focus:ring"
+            :placeholder="actionModal.placeholder"
+            @keyup.enter="submitActionModal"
+          />
+        </div>
+
+        <div class="mt-5 flex justify-end gap-2">
+          <button class="rounded-xl border border-stone-300 px-4 py-2 text-sm" @click="closeActionModal">Cancel</button>
+          <button
+            class="rounded-xl bg-teal-700 px-4 py-2 text-sm text-white disabled:opacity-50"
+            :disabled="actionModal.requiresInput && !actionModal.inputValue.trim()"
+            @click="submitActionModal"
+          >
+            {{ actionModal.confirmLabel }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div v-if="preview.open" class="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <div class="max-h-[90vh] w-full max-w-4xl overflow-auto rounded-2xl bg-white p-4">
         <div class="mb-4 flex items-center justify-between">
@@ -91,6 +119,7 @@ import { fileApi } from './services/api'
 const {
   currentPath,
   files,
+  quickAccess,
   loading,
   page,
   pageSize,
@@ -104,6 +133,7 @@ const {
   removeItem,
   moveItem,
   uploadFiles,
+  refreshQuickAccess,
   showToast
 } = useFileManager()
 
@@ -111,30 +141,105 @@ const viewMode = ref('table')
 const showUpload = ref(false)
 const uploadProgress = ref(0)
 const preview = ref({ open: false, url: '', type: '', text: '' })
+const actionModal = ref({
+  open: false,
+  type: '',
+  title: '',
+  message: '',
+  confirmLabel: 'Confirm',
+  requiresInput: false,
+  inputLabel: '',
+  placeholder: '',
+  inputValue: '',
+  item: null
+})
 
-async function promptCreateFolder() {
-  const name = window.prompt('Folder name:')
-  if (name) {
-    await createFolder(name)
+function openCreateFolderModal() {
+  actionModal.value = {
+    open: true,
+    type: 'create-folder',
+    title: 'Create Folder',
+    message: `Create a new folder in ${currentPath.value}`,
+    confirmLabel: 'Create',
+    requiresInput: true,
+    inputLabel: 'Folder name',
+    placeholder: 'example: documents',
+    inputValue: '',
+    item: null
   }
 }
 
-async function renameItem(item) {
-  const newName = window.prompt('New name:', item.name)
-  if (newName && newName !== item.name) {
-    await rename(item.path, newName)
+function renameItem(item) {
+  actionModal.value = {
+    open: true,
+    type: 'rename',
+    title: 'Rename Item',
+    message: `Rename ${item.name}`,
+    confirmLabel: 'Save',
+    requiresInput: true,
+    inputLabel: 'New name',
+    placeholder: 'Enter new name',
+    inputValue: item.name,
+    item
   }
 }
 
-async function deleteItem(item) {
-  if (!window.confirm(`Delete ${item.name}?`)) return
-  await removeItem(item.path)
+function deleteItem(item) {
+  actionModal.value = {
+    open: true,
+    type: 'delete',
+    title: 'Delete Item',
+    message: `Are you sure you want to delete ${item.name}? This cannot be undone.`,
+    confirmLabel: 'Delete',
+    requiresInput: false,
+    inputLabel: '',
+    placeholder: '',
+    inputValue: '',
+    item
+  }
 }
 
-async function moveItemPrompt(item) {
-  const destinationPath = window.prompt('Move to path (include filename):', item.path)
-  if (!destinationPath || destinationPath === item.path) return
-  await moveItem(item.path, destinationPath)
+function moveItemPrompt(item) {
+  actionModal.value = {
+    open: true,
+    type: 'move',
+    title: 'Move Item',
+    message: 'Set destination path including filename.',
+    confirmLabel: 'Move',
+    requiresInput: true,
+    inputLabel: 'Destination path',
+    placeholder: '/folder/file.txt',
+    inputValue: item.path,
+    item
+  }
+}
+
+function closeActionModal() {
+  actionModal.value.open = false
+}
+
+async function submitActionModal() {
+  const modal = actionModal.value
+  const value = modal.inputValue.trim()
+
+  if (modal.type === 'create-folder') {
+    await createFolder(value)
+  }
+  if (modal.type === 'rename' && modal.item) {
+    if (value && value !== modal.item.name) {
+      await rename(modal.item.path, value)
+    }
+  }
+  if (modal.type === 'move' && modal.item) {
+    if (value && value !== modal.item.path) {
+      await moveItem(modal.item.path, value)
+    }
+  }
+  if (modal.type === 'delete' && modal.item) {
+    await removeItem(modal.item.path)
+  }
+
+  closeActionModal()
 }
 
 async function handleUpload(selectedFiles) {
@@ -179,5 +284,8 @@ function changePage(step) {
 
 watch(page, refresh)
 
-onMounted(refresh)
+onMounted(async () => {
+  await refresh()
+  await refreshQuickAccess()
+})
 </script>
