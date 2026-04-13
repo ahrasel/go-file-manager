@@ -39,6 +39,10 @@ func main() {
 	r.Use(cors)
 
 	r.Route("/api", func(api chi.Router) {
+		if cfg.AuthEnabled {
+			api.Use(httpHandler.BasicAuthMiddleware(cfg.AuthUsername, cfg.AuthPassword))
+		}
+
 		api.Get("/files", h.ListFiles)
 		api.Post("/upload", h.UploadFile)
 		api.Post("/folder", h.CreateFolder)

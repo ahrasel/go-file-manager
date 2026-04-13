@@ -42,6 +42,10 @@ func (p *PathResolver) RootPath() string {
 	return p.rootPath
 }
 
+func (p *PathResolver) AllowHiddenFiles() bool {
+	return p.allowHiddenFiles
+}
+
 func (p *PathResolver) ResolveUserPath(userPath string) (string, string, error) {
 	relPath, err := p.normalizeUserPath(userPath)
 	if err != nil {

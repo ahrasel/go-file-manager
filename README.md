@@ -49,6 +49,8 @@ Set via `.env` or environment variables:
 - `MAX_UPLOAD_SIZE=100MB`
 - `ALLOW_HIDDEN_FILES=false`
 - `AUTH_ENABLED=false`
+- `AUTH_USERNAME=admin`
+- `AUTH_PASSWORD=change-me`
 - `STATIC_DIR=./web/dist`
 
 ## API Endpoints
@@ -98,6 +100,9 @@ docker run -d \
   -e ROOT_PATH=/app/data \
   -e MAX_UPLOAD_SIZE=100MB \
   -e ALLOW_HIDDEN_FILES=false \
+  -e AUTH_ENABLED=true \
+  -e AUTH_USERNAME=admin \
+  -e AUTH_PASSWORD=change-me \
   -v /host/path:/app/data \
   --cap-drop ALL \
   --security-opt no-new-privileges:true \

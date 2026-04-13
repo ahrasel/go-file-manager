@@ -64,3 +64,29 @@ func TestMove(t *testing.T) {
 		t.Fatalf("expected moved file: %v", err)
 	}
 }
+
+func TestList_HiddenEntriesFilteredWhenDisabled(t *testing.T) {
+	svc, root := buildService(t)
+	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("secret"), 0o644); err != nil {
+		t.Fatalf("seed hidden file failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "visible.txt"), []byte("ok"), 0o644); err != nil {
+		t.Fatalf("seed visible file failed: %v", err)
+	}
+
+	result, err := svc.List("/", 1, 100)
+	if err != nil {
+		t.Fatalf("list failed: %v", err)
+	}
+	if len(result.Items) != 1 || result.Items[0].Name != "visible.txt" {
+		t.Fatalf("expected only visible item, got %+v", result.Items)
+	}
+}
+
+func TestCreateFolder_BlocksHiddenWhenDisabled(t *testing.T) {
+	svc, _ := buildService(t)
+	err := svc.CreateFolder("/", ".hidden")
+	if err == nil {
+		t.Fatalf("expected hidden folder create to fail")
+	}
+}

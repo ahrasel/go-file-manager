@@ -46,6 +46,10 @@ func (s *FileService) List(path string, page, pageSize int) (domain.ListResult, 
 
 	items := make([]domain.FileEntry, 0, len(entries))
 	for _, entry := range entries {
+		if !s.resolver.AllowHiddenFiles() && strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
+
 		entryPath := filepath.Join(resolved, entry.Name())
 		info, statErr := s.repo.Stat(entryPath)
 		if statErr != nil {
@@ -94,6 +98,9 @@ func (s *FileService) CreateFolder(path, name string) error {
 	parentResolved, _, err := s.resolver.ResolveUserPath(path)
 	if err != nil {
 		return err
+	}
+	if !s.resolver.AllowHiddenFiles() && strings.HasPrefix(name, ".") {
+		return fmt.Errorf("hidden files are not allowed")
 	}
 
 	return s.repo.Mkdir(filepath.Join(parentResolved, name))

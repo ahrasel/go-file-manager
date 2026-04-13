@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 func TestParseSizeToBytes_Valid(t *testing.T) {
 	cases := []struct {
@@ -34,4 +37,38 @@ func TestParseSizeToBytes_Invalid(t *testing.T) {
 			t.Fatalf("input %q expected error", in)
 		}
 	}
+}
+
+func TestLoad_AuthEnabledRequiresCredentials(t *testing.T) {
+	t.Setenv("ROOT_PATH", t.TempDir())
+	t.Setenv("AUTH_ENABLED", "true")
+	t.Setenv("AUTH_USERNAME", "")
+	t.Setenv("AUTH_PASSWORD", "")
+
+	_, err := Load()
+	if err == nil {
+		t.Fatalf("expected auth credential validation error")
+	}
+}
+
+func TestLoad_AuthEnabledWithCredentials(t *testing.T) {
+	t.Setenv("ROOT_PATH", t.TempDir())
+	t.Setenv("AUTH_ENABLED", "true")
+	t.Setenv("AUTH_USERNAME", "admin")
+	t.Setenv("AUTH_PASSWORD", "secret")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("expected success, got error: %v", err)
+	}
+	if !cfg.AuthEnabled {
+		t.Fatalf("expected auth enabled")
+	}
+	if cfg.AuthUsername != "admin" || cfg.AuthPassword != "secret" {
+		t.Fatalf("unexpected auth credentials in config")
+	}
+}
+
+func TestMain(m *testing.M) {
+	os.Exit(m.Run())
 }

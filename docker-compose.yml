@@ -9,7 +9,9 @@ services:
       ROOT_PATH: /app/data
       MAX_UPLOAD_SIZE: "100MB"
       ALLOW_HIDDEN_FILES: "false"
-      AUTH_ENABLED: "false"
+      AUTH_ENABLED: "true"
+      AUTH_USERNAME: "admin"
+      AUTH_PASSWORD: "change-me"
       STATIC_DIR: /app/web/dist
     volumes:
       - /home/ahrasel/www/boiler-management-system/lv-boiler-service/storage/app/public:/app/data

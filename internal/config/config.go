@@ -13,6 +13,8 @@ type Config struct {
 	MaxUploadBytes   int64
 	AllowHiddenFiles bool
 	AuthEnabled      bool
+	AuthUsername     string
+	AuthPassword     string
 	StaticDir        string
 }
 
@@ -33,7 +35,15 @@ func Load() (Config, error) {
 		MaxUploadBytes:   maxUpload,
 		AllowHiddenFiles: parseBool(getEnv("ALLOW_HIDDEN_FILES", "false")),
 		AuthEnabled:      parseBool(getEnv("AUTH_ENABLED", "false")),
+		AuthUsername:     getEnv("AUTH_USERNAME", ""),
+		AuthPassword:     getEnv("AUTH_PASSWORD", ""),
 		StaticDir:        getEnv("STATIC_DIR", "./web/dist"),
+	}
+
+	if cfg.AuthEnabled {
+		if strings.TrimSpace(cfg.AuthUsername) == "" || strings.TrimSpace(cfg.AuthPassword) == "" {
+			return Config{}, fmt.Errorf("AUTH_ENABLED=true requires AUTH_USERNAME and AUTH_PASSWORD")
+		}
 	}
 
 	return cfg, nil
