@@ -37,6 +37,20 @@ func (h *Handler) ListFiles(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	writeJSON(w, stdhttp.StatusOK, result)
 }
 
+func (h *Handler) SearchFiles(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+	path := r.URL.Query().Get("path")
+	query := r.URL.Query().Get("q")
+	limit := parseIntOrDefault(r.URL.Query().Get("limit"), 500)
+
+	result, err := h.service.Search(path, query, limit)
+	if err != nil {
+		writeError(w, mapErrorToStatus(err), err)
+		return
+	}
+
+	writeJSON(w, stdhttp.StatusOK, result)
+}
+
 func (h *Handler) CreateFolder(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	var req domain.FolderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

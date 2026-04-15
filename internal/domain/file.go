@@ -19,6 +19,13 @@ type ListResult struct {
 	TotalItems int         `json:"totalItems"`
 }
 
+type SearchResult struct {
+	Items      []FileEntry `json:"items"`
+	Path       string      `json:"path"`
+	Query      string      `json:"query"`
+	TotalItems int         `json:"totalItems"`
+}
+
 type RenameRequest struct {
 	Path    string `json:"path"`
 	NewName string `json:"newName"`

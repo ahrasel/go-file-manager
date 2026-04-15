@@ -3,8 +3,10 @@ package service
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"mime"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -85,6 +87,97 @@ func (s *FileService) List(path string, page, pageSize int) (domain.ListResult, 
 	}
 
 	return domain.ListResult{Items: items[start:end], Path: apiPath, Page: page, PageSize: pageSize, TotalItems: total}, nil
+}
+
+func (s *FileService) Search(path, query string, limit int) (domain.SearchResult, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return domain.SearchResult{}, fmt.Errorf("search query is required")
+	}
+	if limit <= 0 {
+		limit = 500
+	}
+	if limit > 5000 {
+		limit = 5000
+	}
+
+	resolved, apiPath, err := s.resolver.ResolveUserPath(path)
+	if err != nil {
+		return domain.SearchResult{}, err
+	}
+
+	needle := strings.ToLower(query)
+	items := make([]domain.FileEntry, 0, limit)
+	limitReached := fmt.Errorf("limit reached")
+
+	walkErr := filepath.WalkDir(resolved, func(current string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return nil
+		}
+
+		if current == resolved {
+			return nil
+		}
+
+		name := entry.Name()
+		if !s.resolver.AllowHiddenFiles() && strings.HasPrefix(name, ".") {
+			if entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+
+		if !strings.Contains(strings.ToLower(name), needle) {
+			return nil
+		}
+
+		info, err := entry.Info()
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return nil
+		}
+
+		relToRoot, err := filepath.Rel(s.resolver.RootPath(), current)
+		if err != nil {
+			return nil
+		}
+		apiEntryPath := "/" + strings.TrimPrefix(filepath.ToSlash(relToRoot), "/")
+
+		items = append(items, domain.FileEntry{
+			Name:         name,
+			Path:         apiEntryPath,
+			IsDir:        info.IsDir(),
+			Size:         info.Size(),
+			Type:         fileType(name, info.IsDir()),
+			LastModified: info.ModTime(),
+		})
+
+		if len(items) >= limit {
+			return limitReached
+		}
+
+		return nil
+	})
+
+	if walkErr != nil && walkErr != limitReached {
+		return domain.SearchResult{}, walkErr
+	}
+
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].IsDir != items[j].IsDir {
+			return items[i].IsDir
+		}
+		return strings.ToLower(items[i].Path) < strings.ToLower(items[j].Path)
+	})
+
+	return domain.SearchResult{
+		Items:      items,
+		Path:       apiPath,
+		Query:      query,
+		TotalItems: len(items),
+	}, nil
 }
 
 func (s *FileService) CreateFolder(path, name string) error {

@@ -1,10 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -38,12 +43,50 @@ func main() {
 	r.Use(middleware.Recoverer)
 	r.Use(cors)
 
+	r.Get("/api/public/config", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]bool{"authEnabled": cfg.AuthEnabled})
+	})
+
+	r.Get("/api/auth/login", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"authEnabled": cfg.AuthEnabled,
+			"method":      "POST",
+		})
+	})
+
+	r.Post("/api/auth/login", func(w http.ResponseWriter, r *http.Request) {
+		if !cfg.AuthEnabled {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+			return
+		}
+
+		username, password, ok := extractLoginCredentials(r)
+		if !ok {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte("invalid request"))
+			return
+		}
+
+		if username != cfg.AuthUsername || password != cfg.AuthPassword {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte("unauthorized"))
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+	})
+
 	r.Route("/api", func(api chi.Router) {
 		if cfg.AuthEnabled {
 			api.Use(httpHandler.BasicAuthMiddleware(cfg.AuthUsername, cfg.AuthPassword))
 		}
 
 		api.Get("/files", h.ListFiles)
+		api.Get("/search", h.SearchFiles)
 		api.Post("/upload", h.UploadFile)
 		api.Post("/folder", h.CreateFolder)
 		api.Put("/rename", h.Rename)
@@ -99,4 +142,53 @@ func cors(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func extractLoginCredentials(r *http.Request) (string, string, bool) {
+	body, _ := io.ReadAll(r.Body)
+	r.Body = io.NopCloser(bytes.NewReader(body))
+
+	var payload struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+
+	if err := json.Unmarshal(body, &payload); err == nil && payload.Username != "" {
+		return payload.Username, payload.Password, true
+	}
+
+	formValues, err := urlParseQueryOrForm(r, body)
+	if err == nil {
+		username := strings.TrimSpace(formValues.Get("username"))
+		password := formValues.Get("password")
+		if username != "" || password != "" {
+			return username, password, true
+		}
+	}
+
+	if user, pass, ok := r.BasicAuth(); ok {
+		return user, pass, true
+	}
+
+	username := strings.TrimSpace(r.URL.Query().Get("username"))
+	password := r.URL.Query().Get("password")
+	if username != "" || password != "" {
+		return username, password, true
+	}
+
+	return "", "", false
+}
+
+func urlParseQueryOrForm(r *http.Request, body []byte) (url.Values, error) {
+	values, err := url.ParseQuery(string(body))
+	if err == nil && len(values) > 0 {
+		return values, nil
+	}
+	if err := r.ParseForm(); err == nil && len(r.PostForm) > 0 {
+		return r.PostForm, nil
+	}
+	if err != nil {
+		return url.Values{}, err
+	}
+	return url.Values{}, nil
 }

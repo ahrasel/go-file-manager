@@ -56,6 +56,7 @@ Set via `.env` or environment variables:
 ## API Endpoints
 
 - `GET /api/files?path=/&page=1&pageSize=100`
+- `GET /api/search?path=/&q=invoice&limit=1000`
 - `POST /api/upload` (multipart: `path`, `files`)
 - `POST /api/folder` body: `{ "path": "/", "name": "docs" }`
 - `PUT /api/rename` body: `{ "path": "/old.txt", "newName": "new.txt" }`
@@ -63,6 +64,8 @@ Set via `.env` or environment variables:
 - `POST /api/move` body: `{ "sourcePath": "/a.txt", "destinationPath": "/archive/a.txt" }`
 - `GET /api/download?path=/a.txt`
 - `GET /api/preview?path=/a.txt`
+- `GET /api/public/config` returns auth feature flags
+- `GET /api/auth/login` validates basic credentials for UI login flow
 
 ## Local Development
 
