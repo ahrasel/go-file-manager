@@ -87,20 +87,22 @@ npm run dev
 
 Vite proxies `/api` to `http://localhost:8080`.
 
-## Docker
+## Docker Hub Ready
 
-### Build
+This project is designed to be published as a Docker Hub image and run without the source tree.
+
+### Pull From Docker Hub
 
 ```bash
-docker build -t ahrasel/go-file-manager:latest .
+docker pull ahrasel/go-file-manager:latest
 ```
 
-### Run
+### Run With Docker
 
 ```bash
 docker run -d \
   -p 8080:8080 \
-  -e ROOT_PATH=/app/data \
+  -e APP_PORT=8080 \
   -e MAX_UPLOAD_SIZE=100MB \
   -e ALLOW_HIDDEN_FILES=false \
   -e AUTH_ENABLED=true \
@@ -113,13 +115,39 @@ docker run -d \
   ahrasel/go-file-manager:latest
 ```
 
-### Docker Compose
+### Docker Compose Example
 
-```bash
-docker compose up -d --build
+Use this as the reference compose file for deployments that pull the published image:
+
+```yaml
+services:
+  go-file-manager:
+    image: ahrasel/go-file-manager:latest
+    ports:
+      - "8080:8080"
+    environment:
+      APP_PORT: "8080"
+      MAX_UPLOAD_SIZE: "100MB"
+      ALLOW_HIDDEN_FILES: "false"
+      AUTH_ENABLED: "true"
+      AUTH_USERNAME: "admin"
+      AUTH_PASSWORD: "change-me"
+    volumes:
+      - /home/ahrasel/www/boiler-management-system/lv-boiler-service/storage/app/public:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
 ```
 
-## Publish to Docker Hub
+To run it:
+
+```bash
+docker compose up -d
+```
+
+### Build And Publish
 
 ```bash
 docker login
@@ -150,5 +178,6 @@ Includes tests for:
 
 ## Notes
 
-- `AUTH_ENABLED` is currently a config toggle placeholder for adding Basic Auth or JWT.
+- The Docker image already bundles the built frontend assets.
+- `AUTH_ENABLED=true` requires `AUTH_USERNAME` and `AUTH_PASSWORD`.
 - Use a reverse proxy and TLS in production.
